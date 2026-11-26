@@ -224,7 +224,19 @@ async def run_gateway():
     # once handlers exist — using force=True there would silently drop the OTel
     # handler again and break Phoenix log export.
     formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
-    console_handler = logging.StreamHandler()
+
+    # stdout ist via `>> gateway.log 2>&1` ein Pipe → block-buffered.
+    # logging.StreamHandler akzeptiert kein flush-KW (Python 3.13) und flusht
+    # auch selbst nie — ohne Explicit-Flush blieben die Log-Zeilen so lange im
+    # Python-Buffer, bis er zufällig voll ist. handle() überschreiben = Flush
+    # pro Record.
+    class _FlushingStreamHandler(logging.StreamHandler):
+        def handle(self, record: logging.LogRecord) -> bool:
+            emitted = super().handle(record)
+            self.flush()
+            return emitted
+
+    console_handler = _FlushingStreamHandler()
     console_handler.setFormatter(formatter)
 
     root = logging.getLogger()
