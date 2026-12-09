@@ -127,6 +127,38 @@ def test_resolve_webchat_stream_url_default(monkeypatch):
     assert dashboard.resolve_webchat_stream_url(["dashboard.py"]) == "http://localhost:8000/webchat/stream"
 
 
+# ---- resolve_dashboard_title (Persona-Name aus .selma/selma.json) ----
+
+
+def test_resolve_dashboard_title_uses_agent_name(tmp_path):
+    import selma.dashboard as dashboard
+
+    cfg = tmp_path / ".selma" / "selma.json"
+    cfg.parent.mkdir()
+    cfg.write_text('{"agent": {"name": "Flohmarkt"}}', encoding="utf-8")
+    assert dashboard.resolve_dashboard_title(str(cfg)) == "👩🏻 Flohmarkt Dashboard"
+
+
+def test_resolve_dashboard_title_fallbacks(tmp_path):
+    import selma.dashboard as dashboard
+
+    cfg_dir = tmp_path / ".selma"
+    cfg_dir.mkdir()
+
+    def _cfg(name_json: str) -> str:
+        p = cfg_dir / "selma.json"
+        p.write_text(name_json, encoding="utf-8")
+        return str(p)
+
+    # Datei fehlt → Default
+    assert dashboard.resolve_dashboard_title(str(tmp_path / "fehlt.json")) == "👩🏻 Selma Dashboard"
+    # agent fehlt / name leer / nicht-JSON → Default
+    assert dashboard.resolve_dashboard_title(_cfg("{}")) == "👩🏻 Selma Dashboard"
+    assert dashboard.resolve_dashboard_title(_cfg('{"agent": {}}')) == "👩🏻 Selma Dashboard"
+    assert dashboard.resolve_dashboard_title(_cfg('{"agent": {"name": "  "}}')) == "👩🏻 Selma Dashboard"
+    assert dashboard.resolve_dashboard_title(_cfg("{invalid json")) == "👩🏻 Selma Dashboard"
+
+
 def test_parse_sse_events_basic():
     from selma.dashboard import parse_sse_events
 
