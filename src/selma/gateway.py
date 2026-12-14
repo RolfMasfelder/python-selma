@@ -213,7 +213,12 @@ _registry: list = [TelegramChannel(), WebChatChannel()]
 
 # -- Main program & event loop
 async def run_gateway():
-    tracing_setup(endpoint="http://localhost:4317")
+    # Phoenix-Projekt = Projektname aus selma.json (agent.name), damit
+    # Trace-/Log-Informationen der Schwester-Projekte in Phoenix getrennt
+    # auffinden sind. Fallback auf den bisherigen Default, falls der Config-
+    # wert fehlt/leer ist.
+    project_name = (config.agent.name or "").strip() or "selma-agent"
+    tracing_setup(project_name=project_name, endpoint="http://localhost:4317")
 
     # Console-only logging: stdout/stderr is redirected to gateway.log by the
     # process manager (see start.sh / restart_gateway.sh, `>> gateway.log 2>&1`).
