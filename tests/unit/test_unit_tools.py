@@ -608,6 +608,27 @@ def test_memory_search_config_values_propagated(fake_memory_index: dict) -> None
 # ════════════════════════════════════════════════════════════
 
 
+@pytest.fixture
+def fake_audio_engines(monkeypatch: pytest.MonkeyPatch) -> None:
+    """piper / faster-whisper als Fakes in sys.modules.
+
+    make_tts_tool() prüft die Engines fail-closed via _probe_audio_engines().
+    Ohne die Fakes fehlen tts_speak/stt_transcribe in create_selma_tools()
+    (lazy try/except in tools.py) — auf lokalen Dev-Maschinen mit
+    installiertem audio-Extra wären die Tests damit NICHT deterministisch.
+    """
+    import importlib.util
+
+    here = Path(__file__).resolve().parent
+    spec = importlib.util.spec_from_file_location("_uut_audio_fakes", here / "test_unit_audio_tool.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    mod._install_piper_fakes(monkeypatch)
+    mod._install_whisper_fakes(monkeypatch)
+
+
 def test_all_tool_names_exact() -> None:
     assert tools.ALL_TOOL_NAMES == [
         "read",
@@ -627,7 +648,7 @@ def test_all_tool_names_exact() -> None:
     ]
 
 
-def test_create_selma_tools_names_match_and_shape(fake_memory_index: dict) -> None:
+def test_create_selma_tools_names_match_and_shape(fake_memory_index: dict, fake_audio_engines: None) -> None:
     tool_list = tools.create_selma_tools("/tmp/anywhere")
     assert [t.name for t in tool_list] == tools.ALL_TOOL_NAMES
     assert len(tool_list) == 14
@@ -638,7 +659,7 @@ def test_create_selma_tools_names_match_and_shape(fake_memory_index: dict) -> No
         assert callable(t.execute)
 
 
-def test_create_selma_tools_with_config(fake_memory_index: dict) -> None:
+def test_create_selma_tools_with_config(fake_memory_index: dict, fake_audio_engines: None) -> None:
     cfg = SimpleNamespace(
         memory=SimpleNamespace(
             vector_search=True,
@@ -657,7 +678,7 @@ def test_create_selma_tools_with_config(fake_memory_index: dict) -> None:
     assert fake_memory_index["captured"]["kw"]["embed_base_url"] == "http://cfg:11434/v1"
 
 
-def test_get_tool_descriptions(fake_memory_index: dict) -> None:
+def test_get_tool_descriptions(fake_memory_index: dict, fake_audio_engines: None) -> None:
     d = tools.get_tool_descriptions()
     assert set(d) == set(tools.ALL_TOOL_NAMES)
     assert all(isinstance(v, str) and v for v in d.values())

@@ -412,7 +412,9 @@ class TestSynthesizeText:
 # make_tts_tool (Tool-Wrapper)
 # ════════════════════════════════════════════════════════════
 class TestMakeTtsTool:
-    def test_schema(self) -> None:
+    def test_schema(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _install_piper_fakes(monkeypatch)
+        _install_whisper_fakes(monkeypatch)
         tool = audio_tool.make_tts_tool(SelmaConfig())
         assert tool.name == "tts_speak"
         assert tool.parameters.required == ["text"]
@@ -422,6 +424,7 @@ class TestMakeTtsTool:
     def test_execute_returns_json(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         _seed_voice()
         _install_piper_fakes(monkeypatch)
+        _install_whisper_fakes(monkeypatch)
         tool = audio_tool.make_tts_tool(SelmaConfig())
         result = tool.execute(text="Test", output_path=str(tmp_path / "x.wav"))
         payload = json.loads(result)
@@ -432,6 +435,7 @@ class TestMakeTtsTool:
     def test_execute_error_payload(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         _seed_voice()
         _install_piper_fakes(monkeypatch, voice_cls=BrokenSynthVoice)
+        _install_whisper_fakes(monkeypatch)
         tool = audio_tool.make_tts_tool(SelmaConfig())
         with pytest.raises(RuntimeError):
             tool.execute(text="t", output_path=str(tmp_path / "x.wav"))

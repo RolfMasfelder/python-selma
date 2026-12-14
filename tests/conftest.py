@@ -10,10 +10,17 @@
 #    gesetzt/vorhanden ist. Tests, die ihre eigene Isolation brauchen
 #    (test_unit_gateway, test_unit_session_store …), setzen
 #    SELMA_STATE_DIR selbst und bleiben unaffected.
+#
+# 2. CI-Fix "images/selma.png not found" (Streamlit-App-Tests):
+#    /images/ ist gitignored (Setup-Artefakt). Der GitHub-Runner hat
+#    daher KEIN images/ im Repo-Root, AppTest-Runs des Dashboards
+#    crashen in st.sidebar.image(...). Wenn das Repo-Root-Image fehlt,
+#    wird es aus setup/images/selma.png (versioniert) kopiert.
 # ============================================================
 
 import json
 import os
+import shutil
 from pathlib import Path
 
 _MINIMAL_CONFIG = {
@@ -32,9 +39,22 @@ def _ensure_state_dir() -> None:
         cfg.write_text(json.dumps(_MINIMAL_CONFIG), encoding="utf-8")
 
 
+def _ensure_repo_image() -> None:
+    """images/selma.png im Repo-Root bereitstellen (gitignored → fehlt im CI-Checkout)."""
+    repo_root = Path(__file__).resolve().parent.parent
+    target = repo_root / "images" / "selma.png"
+    if target.exists():
+        return
+    source = repo_root / "setup" / "images" / "selma.png"
+    if source.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+
+
 def pytest_configure(config):  # noqa: ARG001
     _ensure_state_dir()
 
 
 # Auch für Aufrufe ohne pytest (z. B. direkte Module-Imports in Skripten)
 _ensure_state_dir()
+_ensure_repo_image()
