@@ -6,6 +6,7 @@
 # Run via: bash tests/scripts/run_tests.sh
 # ============================================================
 
+import importlib
 import logging
 
 from selma import tracing
@@ -52,3 +53,21 @@ def test_setup_registers_providers(monkeypatch):
                 root.removeHandler(current)
         # handler_before war vor dem Test — einfach zurücksetzen
         tracing.set_otel_handler(handler_before)
+
+
+def test_import_logging_handler_falls_back_to_null(tmp_path, monkeypatch):
+    """SDK >=1.46 exportiert LoggingHandler nicht mehr → Null-Fallback."""
+    import sys
+
+    # Beide Kandidaten-Pfade blockieren
+    monkeypatch.setitem(sys.modules, "opentelemetry.sdk._logs", None)
+    monkeypatch.setitem(sys.modules, "opentelemetry.sdk.logs", None)
+    importlib.invalidate_caches()
+
+    handler_cls = tracing._import_logging_handler()
+    assert handler_cls is not None
+    inst = handler_cls(logger_provider=object())
+    assert isinstance(inst, logging.Handler)
+    # emit ist ein No-op, wirft nicht
+    record = logging.LogRecord("x", logging.INFO, __file__, 1, "msg", (), None)
+    inst.emit(record)

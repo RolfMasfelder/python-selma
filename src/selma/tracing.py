@@ -1,12 +1,46 @@
 # phoenix serve
 # Phoenix UI: http://localhost:6006
 
+import importlib
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from openinference.instrumentation._tracers import OITracer
 from openinference.instrumentation.config import TraceConfig
 from opentelemetry import trace
+
+
+def _import_logging_handler() -> Callable[..., logging.Handler]:
+    """LoggingHandler robust importieren (SDK-Versions-Divergenz).
+
+    ``opentelemetry.sdk._logs.LoggingHandler`` existierte nur bis
+    opentelemetry-sdk <=1.45 (in 1.46 entfernt; Nachfolger ist das
+    Package ``opentelemetry-instrumentation-logging``, das aber KEINE
+    LoggingHandler-Klasse exportiert — nur LoggingInstrumentor).
+    Reihenfolge: alter SDK-Pfad → neues opentelemetry.sdk.logs-Pendant →
+    no-op-Handler, damit setup() unter beiden Versionen läuft.
+    """
+    for module_name in ("opentelemetry.sdk._logs", "opentelemetry.sdk.logs"):
+        try:
+            mod = importlib.import_module(module_name)
+        except ImportError:
+            continue
+        handler_cls = getattr(mod, "LoggingHandler", None)
+        if handler_cls is not None:
+            return handler_cls
+
+    class _NullOtelHandler(logging.Handler):
+        """Fallback: Log-Records gehen nur ins Terminal, nicht nach OTel."""
+
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__()
+
+        def emit(self, record: logging.LogRecord) -> None:  # noqa: ARG002, ANN001
+            pass
+
+    return _NullOtelHandler
+
 
 # Erlaubte Wertetypen für Span-Attribute / Log-Payloads.
 # OTel-Span-Attribute sind typisiert; für Log-Payloads (trace_and_log) ist
@@ -65,8 +99,10 @@ def setup(project_name: str = "selma-agent", logging_in_terminal: bool = True, e
     """
     from openinference.instrumentation.openai import OpenAIInstrumentor
     from opentelemetry._logs import set_logger_provider
-    from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
+    from opentelemetry.sdk._logs import LoggerProvider
     from phoenix.otel import register
+
+    LoggingHandler = _import_logging_handler()
 
     kwargs: dict[str, Any] = {"project_name": project_name}
     if endpoint:
