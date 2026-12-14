@@ -8,7 +8,32 @@ import httpx
 import streamlit as st
 
 DEFAULT_WEBCHAT_STREAM_URL: Final = "http://localhost:8000/webchat/stream"
-TITLE: Final = "👩🏻 Selma Agent Dashboard"
+DEFAULT_AGENT_NAME: Final = "Selma"
+
+
+def resolve_dashboard_title(config_path: str = ".selma/selma.json") -> str:
+    """Dashboard-Titel aus der Projekt-Config ableiten.
+
+    Nimmt `agent.name` aus `.selma/selma.json` (einzige Konfigurationsquelle,
+    identisch zum Settings-Dialog). Fallback `Selma`, falls die Config fehlt,
+    nicht lesbar oder das Feld leer ist — das Dashboard muss in jedem Fall
+    booten können.
+    """
+    try:
+        with open(config_path, encoding="utf-8") as f:
+            data = json.load(f)
+        name = str(data.get("agent", {}).get("name", "")).strip()
+        if name:
+            return f"👩🏻 {name} Dashboard"
+    except FileNotFoundError:
+        pass
+    except (json.JSONDecodeError, OSError, TypeError, AttributeError, ValueError):
+        pass
+    return f"👩🏻 {DEFAULT_AGENT_NAME} Dashboard"
+
+
+# Modul-Level, vor set_page_config (Streamlit setzt CWD pro Projekt)
+TITLE = resolve_dashboard_title()
 
 
 def resolve_webchat_stream_url(cli_args: list[str] | None = None) -> str:

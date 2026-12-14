@@ -213,7 +213,12 @@ _registry: list = [TelegramChannel(), WebChatChannel()]
 
 # -- Main program & event loop
 async def run_gateway():
-    tracing_setup(endpoint="http://localhost:4317")
+    # Phoenix-Projekt = Projektname aus selma.json (agent.name), damit
+    # Trace-/Log-Informationen der Schwester-Projekte in Phoenix getrennt
+    # auffinden sind. Fallback auf den bisherigen Default, falls der Config-
+    # wert fehlt/leer ist.
+    project_name = (config.agent.name or "").strip() or "selma-agent"
+    tracing_setup(project_name=project_name, endpoint="http://localhost:4317")
 
     # Console-only logging: stdout/stderr is redirected to gateway.log by the
     # process manager (see start.sh / restart_gateway.sh, `>> gateway.log 2>&1`).
@@ -224,7 +229,19 @@ async def run_gateway():
     # once handlers exist — using force=True there would silently drop the OTel
     # handler again and break Phoenix log export.
     formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
-    console_handler = logging.StreamHandler()
+
+    # stdout ist via `>> gateway.log 2>&1` ein Pipe → block-buffered.
+    # logging.StreamHandler akzeptiert kein flush-KW (Python 3.13) und flusht
+    # auch selbst nie — ohne Explicit-Flush blieben die Log-Zeilen so lange im
+    # Python-Buffer, bis er zufällig voll ist. handle() überschreiben = Flush
+    # pro Record.
+    class _FlushingStreamHandler(logging.StreamHandler):
+        def handle(self, record: logging.LogRecord) -> bool:
+            emitted = super().handle(record)
+            self.flush()
+            return emitted
+
+    console_handler = _FlushingStreamHandler()
     console_handler.setFormatter(formatter)
 
     root = logging.getLogger()

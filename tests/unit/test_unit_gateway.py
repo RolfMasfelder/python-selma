@@ -534,7 +534,18 @@ class TestRunGateway:
         # ZWEIMAL in gateway.log landen (Shell-Redirect + FileHandler).
         new_handlers = [h for h in logging.getLogger().handlers if h not in prev_handlers]
         assert not any(isinstance(h, logging.FileHandler) for h in new_handlers), new_handlers
-        assert any(isinstance(h, logging.StreamHandler) for h in new_handlers)
+        stream_handlers = [h for h in new_handlers if isinstance(h, logging.StreamHandler)]
+        assert stream_handlers
+        # flush=True-Verhalten: der Console-Handler MUSS flushen, sonst bleiben
+        # Log-Zeilen im block-buffered Python-Buffer, bis der zufällig voll ist
+        # (stdout ist via `>> gateway.log 2>&1` eine Pipe → nicht line-buffered).
+        import io
+
+        for h in stream_handlers:
+            stream = io.StringIO()
+            h.setStream(stream)
+            h.handle(logging.LogRecord("x", logging.INFO, "", 0, "flush-probe", None, None))
+            assert "flush-probe" in stream.getvalue(), "Handler hat nicht flush"
         # logging-Handler aufräumen (wurden im Test zum root-Logger hinzugefügt)
         root = logging.getLogger()
         for h in list(root.handlers):
