@@ -147,9 +147,9 @@ STREAMLIT_PID=$!
 echo "    Streamlit PID: $STREAMLIT_PID"
 echo ""
 echo "=== Selma-Projekt läuft ==="
-echo "    Gateway/WebChat:    http://127.0.0.1:${GATEWAY_PORT}"
-echo "    Streamlit:          http://127.0.0.1:${STREAMLIT_PORT}"
-echo "    Phoenix:            http://127.0.0.1:${PHOENIX_PORT}"
+echo "    Gateway/WebChat:    http://localhost:${GATEWAY_PORT}"
+echo "    Streamlit:          http://localhost:${STREAMLIT_PORT}"
+echo "    Phoenix:            http://localhost:${PHOENIX_PORT}"
 echo "    Stoppen:            Ctrl-C  (eigenes Gateway + Streamlit enden, Phoenix nur wenn kein anderes Gateway mehr läuft)"
 echo ""
 wait "$GATEWAY_PID" 2>/dev/null || true
