@@ -3,6 +3,9 @@
 
 ## A "Toy" Implementation of OpenClaw with Python
 
+> 🚚 **Installation auf einem anderen Rechner** (kein öffentliches PyPI): siehe
+> [INSTALL_ON_OTHER_MACHINE.md](INSTALL_ON_OTHER_MACHINE.md)
+
 ```html
 <p align="center">
   <img src="setup/images/selma_portrait.png" width="300" alt="Agent Selma interacting with futuristic holographic data displays." />
